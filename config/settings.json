@@ -1,0 +1,16 @@
+{
+    "project_name": "KernelGuard",
+    "version": "1.0.0",
+    "monitoring": {
+        "process_monitoring": true,
+        "network_monitoring": true,
+        "file_monitoring": true
+    },
+    "logging": {
+        "enabled": true,
+        "log_level": "INFO"
+    },
+    "pid_filtering": {
+        "enabled": true
+    }
+}
