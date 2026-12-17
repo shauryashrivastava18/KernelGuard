@@ -1,10 +1,9 @@
-
 #include <uapi/linux/ptrace.h>
 
 #define TASK_COMM_LEN 16
 #define FILENAME_LEN 256
 
-// Structure to store process execution details
+// Stores details about a process attempting to execute a program.
 struct exec_event {
     u32 pid;
     u32 uid;
@@ -12,32 +11,33 @@ struct exec_event {
     char filename[FILENAME_LEN];
 };
 
-// Perf event buffer for sending data to user space
+// Sends process execution events from kernel space to user space.
 BPF_PERF_OUTPUT(events);
 
-// Monitor execve system call
+// Monitors entry into the execve system call.
+// This captures execution attempts, not confirmed successful executions.
 TRACEPOINT_PROBE(syscalls, sys_enter_execve)
 {
     struct exec_event event = {};
 
-    // Capture PID and UID
+    // Capture process ID and user ID.
     u64 pid_uid = bpf_get_current_pid_tgid();
     u64 uid_gid = bpf_get_current_uid_gid();
 
     event.pid = pid_uid >> 32;
     event.uid = uid_gid & 0xFFFFFFFF;
 
-    // Capture process name
+    // Capture the current process name.
     bpf_get_current_comm(&event.comm, sizeof(event.comm));
 
-    // Capture executable filename
+    // Read the executable filename from user memory.
     bpf_probe_read_user_str(
         &event.filename,
         sizeof(event.filename),
         args->filename
     );
 
-    // Send event to user space
+    // Submit the collected event to the user-space perf buffer.
     events.perf_submit(args, &event, sizeof(event));
 
     return 0;
