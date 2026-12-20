@@ -10,7 +10,7 @@ class ProcessMonitor:
     def __init__(self, source_path="ebpf/exec_monitor.c", target_pid=None):
 
         if target_pid is not None:
-            if not isinstance(target_pid, int) or target_pid <= 0:
+            if isinstance(target_pid, bool) or not isinstance(target_pid, int) or target_pid <= 0:
                 raise ValueError("Target PID must be a positive integer")
 
         with open(source_path, "r", encoding="utf-8") as file:
@@ -22,7 +22,6 @@ class ProcessMonitor:
         self.pid_filter = PIDFilter(target_pid)
         self.events = []
 
-        # Configure PID filtering inside the eBPF kernel program.
         selected_pid = target_pid if target_pid is not None else 0
 
         self.bpf["target_pid"][c_int(0)] = c_uint(selected_pid)
@@ -38,6 +37,9 @@ class ProcessMonitor:
             "process": event.comm.decode(errors="replace"),
             "filename": event.filename.decode(errors="replace"),
         }
+
+        if not self.pid_filter.should_monitor(result["pid"]):
+            return
 
         self.events.append(result)
         self.event_handler.handle(result)
