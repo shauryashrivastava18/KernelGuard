@@ -26,17 +26,23 @@ TRACEPOINT_PROBE(syscalls, sys_enter_execve)
     event.pid = pid_uid >> 32;
     event.uid = uid_gid & 0xFFFFFFFF;
 
-    // Capture timestamp in nanoseconds.
     event.timestamp_ns = bpf_ktime_get_ns();
 
     bpf_get_current_comm(&event.comm, sizeof(event.comm));
 
-    bpf_probe_read_user_str(
+    // Read and validate the executable filename.
+    int result = bpf_probe_read_user_str(
         &event.filename,
         sizeof(event.filename),
         args->filename
     );
 
+    // Skip the event if reading the filename failed.
+    if (result <= 0) {
+        return 0;
+    }
+
+    // Submit the event to user space.
     events.perf_submit(args, &event, sizeof(event));
 
     return 0;
