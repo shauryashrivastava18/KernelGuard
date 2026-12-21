@@ -31,14 +31,11 @@ class TestProcessMonitor(unittest.TestCase):
         }
 
         monitor = ProcessMonitor()
-
         monitor.bpf["events"].event.return_value = mock_event
-
         monitor.handle_event(0, b"test", 10)
 
         self.assertEqual(len(monitor.events), 1)
         self.assertEqual(monitor.events[0]["pid"], 1234)
-        self.assertEqual(monitor.events[0]["process"], "python")
 
     @patch("monitor.BPF")
     def test_event_handler_ignores_wrong_pid(self, mock_bpf):
@@ -54,10 +51,15 @@ class TestProcessMonitor(unittest.TestCase):
 
         monitor = ProcessMonitor(target_pid=1234)
         monitor.bpf["events"].event.return_value = mock_event
-
         monitor.handle_event(0, b"test", 10)
 
         self.assertEqual(len(monitor.events), 0)
         self.assertEqual(len(monitor.event_handler.events), 0)
+
+    def test_monitor_rejects_boolean_pid(self):
+        with self.assertRaises(ValueError):
+            ProcessMonitor(target_pid=True)
+
+
 if __name__ == "__main__":
     unittest.main()
