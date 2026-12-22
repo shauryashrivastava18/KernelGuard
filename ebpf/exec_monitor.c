@@ -10,6 +10,7 @@ struct exec_event {
     u64 timestamp_ns;
     char comm[TASK_COMM_LEN];
     char filename[FILENAME_LEN];
+    u32 filename_may_be_truncated;
 };
 
 // Sends process execution events to user space.
@@ -30,7 +31,7 @@ TRACEPOINT_PROBE(syscalls, sys_enter_execve)
 
     bpf_get_current_comm(&event.comm, sizeof(event.comm));
 
-    // Read and validate the executable filename.
+    // Read the executable filename.
     int result = bpf_probe_read_user_str(
         &event.filename,
         sizeof(event.filename),
@@ -41,6 +42,10 @@ TRACEPOINT_PROBE(syscalls, sys_enter_execve)
     if (result <= 0) {
         return 0;
     }
+
+    // Flag filenames that fill the available buffer.
+    event.filename_may_be_truncated =
+        (result >= sizeof(event.filename));
 
     // Submit the event to user space.
     events.perf_submit(args, &event, sizeof(event));
