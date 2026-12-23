@@ -10,6 +10,7 @@ struct exec_event {
     u64 timestamp_ns;
     char comm[TASK_COMM_LEN];
     char filename[FILENAME_LEN];
+    u32 filename_length;
     u32 filename_may_be_truncated;
 };
 
@@ -31,7 +32,7 @@ TRACEPOINT_PROBE(syscalls, sys_enter_execve)
 
     bpf_get_current_comm(&event.comm, sizeof(event.comm));
 
-    // Read the executable filename.
+    // Read and validate the executable filename.
     int result = bpf_probe_read_user_str(
         &event.filename,
         sizeof(event.filename),
@@ -42,6 +43,9 @@ TRACEPOINT_PROBE(syscalls, sys_enter_execve)
     if (result <= 0) {
         return 0;
     }
+
+    // Store the number of filename bytes captured, excluding null.
+    event.filename_length = result - 1;
 
     // Flag filenames that fill the available buffer.
     event.filename_may_be_truncated =
