@@ -5,7 +5,8 @@ class EventHandler:
         self.events = []
 
     def handle(self, event):
-        """Store a process event."""
+        """Validate and store a process event."""
+
         if not isinstance(event, dict):
             raise TypeError("Event must be a dictionary")
 
@@ -14,12 +15,25 @@ class EventHandler:
         if not required_fields.issubset(event):
             raise ValueError("Event is missing required fields")
 
+        pid = event["pid"]
+        process = event["process"]
+        filename = event["filename"]
+
+        if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
+            raise ValueError("PID must be a positive integer")
+
+        if not isinstance(process, str) or not process.strip():
+            raise ValueError("Process name must be non-empty text")
+
+        if not isinstance(filename, str) or not filename.strip():
+            raise ValueError("Filename must be non-empty text")
+
         self.events.append(event)
 
         print(
-            f"PID: {event['pid']} | "
-            f"Process: {event['process']} | "
-            f"File: {event['filename']}"
+            f"PID: {pid} | "
+            f"Process: {process} | "
+            f"File: {filename}"
         )
 
     def get_events(self):

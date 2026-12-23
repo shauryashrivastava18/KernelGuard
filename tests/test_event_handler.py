@@ -7,24 +7,19 @@ class TestEventHandler(unittest.TestCase):
     def setUp(self):
         self.handler = EventHandler()
 
-    def test_store_event(self):
-        event = {
+    def valid_event(self):
+        return {
             "pid": 1234,
             "process": "python",
             "filename": "/usr/bin/python3"
         }
 
-        self.handler.handle(event)
-
+    def test_store_event(self):
+        self.handler.handle(self.valid_event())
         self.assertEqual(len(self.handler.get_events()), 1)
 
     def test_event_details(self):
-        event = {
-            "pid": 1234,
-            "process": "python",
-            "filename": "/usr/bin/python3"
-        }
-
+        event = self.valid_event()
         self.handler.handle(event)
 
         stored = self.handler.get_events()[0]
@@ -34,20 +29,50 @@ class TestEventHandler(unittest.TestCase):
         self.assertEqual(stored["filename"], "/usr/bin/python3")
 
     def test_clear_events(self):
-        event = {
-            "pid": 1234,
-            "process": "python",
-            "filename": "/usr/bin/python3"
-        }
-
-        self.handler.handle(event)
+        self.handler.handle(self.valid_event())
         self.handler.clear()
+        self.assertEqual(len(self.handler.get_events()), 0)
+
+    def test_invalid_event_type(self):
+        with self.assertRaises(TypeError):
+            self.handler.handle("invalid")
+
+    def test_missing_required_fields(self):
+        with self.assertRaises(ValueError):
+            self.handler.handle({"pid": 1234})
+
+    def test_invalid_pid(self):
+        for pid in [0, -1, True, "1234", None]:
+            with self.subTest(pid=pid):
+                event = self.valid_event()
+                event["pid"] = pid
+
+                with self.assertRaises(ValueError):
+                    self.handler.handle(event)
 
         self.assertEqual(len(self.handler.get_events()), 0)
 
-    def test_invalid_event(self):
-        with self.assertRaises(ValueError):
-            self.handler.handle({"pid": 1234})
+    def test_invalid_process_name(self):
+        for process in ["", "   ", None, 123]:
+            with self.subTest(process=process):
+                event = self.valid_event()
+                event["process"] = process
+
+                with self.assertRaises(ValueError):
+                    self.handler.handle(event)
+
+        self.assertEqual(len(self.handler.get_events()), 0)
+
+    def test_invalid_filename(self):
+        for filename in ["", "   ", None, 123]:
+            with self.subTest(filename=filename):
+                event = self.valid_event()
+                event["filename"] = filename
+
+                with self.assertRaises(ValueError):
+                    self.handler.handle(event)
+
+        self.assertEqual(len(self.handler.get_events()), 0)
 
 
 if __name__ == "__main__":
