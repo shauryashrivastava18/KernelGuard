@@ -1,3 +1,6 @@
+import copy
+
+
 class EventHandler:
     """Process and store events received from eBPF."""
 
@@ -28,7 +31,7 @@ class EventHandler:
         if not isinstance(filename, str) or not filename.strip():
             raise ValueError("Filename must be non-empty text")
 
-        self.events.append(event)
+        self.events.append(copy.deepcopy(event))
 
         print(
             f"PID: {pid} | "
@@ -37,7 +40,7 @@ class EventHandler:
         )
 
     def get_events(self):
-        return list(self.events)
+        return copy.deepcopy(self.events)
 
     def clear(self):
         self.events.clear()
