@@ -1,12 +1,14 @@
 import subprocess
 import time
 import statistics
+import threading
+import contextlib
+import os
+
+from monitor import ProcessMonitor
 
 
 def measure_execution(iterations=50):
-    if isinstance(iterations, bool) or not isinstance(iterations, int) or iterations <= 0:
-        raise ValueError("Iterations must be a positive integer")
-
     timings = []
 
     for _ in range(iterations):
@@ -16,27 +18,63 @@ def measure_execution(iterations=50):
             ["/bin/true"],
             check=True,
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL
+            stderr=subprocess.DEVNULL,
         )
 
-        end = time.perf_counter()
-        timings.append((end - start) * 1000)
+        elapsed = (time.perf_counter() - start) * 1000
+        timings.append(elapsed)
 
     return {
         "average": statistics.mean(timings),
+        "median": statistics.median(timings),
         "fastest": min(timings),
         "slowest": max(timings),
-        "median": statistics.median(timings)
     }
 
 
-if __name__ == "__main__":
-    results = measure_execution()
+def main():
+    iterations = 50
 
-    print("\nKernelGuard Performance Benchmark")
-    print("---------------------------------")
-    print("Number of executions: 50")
-    print(f"Average time:  {results['average']:.4f} ms")
-    print(f"Fastest time:  {results['fastest']:.4f} ms")
-    print(f"Slowest time:  {results['slowest']:.4f} ms")
-    print(f"Median time:   {results['median']:.4f} ms")
+    print("Measuring WITHOUT KernelGuard...")
+    baseline = measure_execution(iterations)
+
+    print("\nStarting KernelGuard monitoring...")
+
+    monitor = ProcessMonitor()
+
+    monitor_thread = threading.Thread(
+        target=monitor.start,
+        daemon=True,
+    )
+
+    monitor_thread.start()
+
+    try:
+        time.sleep(1)
+
+        if not monitor.running:
+            raise RuntimeError("KernelGuard failed to start")
+
+        print("Measuring WITH KernelGuard...")
+
+        with open(os.devnull, "w") as null_output:
+            with contextlib.redirect_stdout(null_output):
+                monitored = measure_execution(iterations)
+
+    finally:
+        monitor.stop()
+        monitor_thread.join(timeout=3)
+
+    overhead = monitored["average"] - baseline["average"]
+
+    print("\n========== KernelGuard Performance ==========")
+    print(f"Executions:          {iterations}")
+    print(f"Without monitoring:  {baseline['average']:.4f} ms")
+    print(f"With monitoring:     {monitored['average']:.4f} ms")
+    print(f"Additional overhead: {overhead:.4f} ms")
+    print(f"Events captured:     {len(monitor.events)}")
+    print("=============================================")
+
+
+if __name__ == "__main__":
+    main()

@@ -27,6 +27,19 @@ class TestPIDFilter(unittest.TestCase):
         with self.assertRaises(ValueError):
             pid_filter.set_target_pid(-1)
 
+    def test_zero_pid(self):
+        pid_filter = PIDFilter()
+        with self.assertRaises(ValueError):
+            pid_filter.set_target_pid(0)
 
+    def test_boolean_pid(self):
+        pid_filter = PIDFilter()
+        with self.assertRaises(ValueError):
+            pid_filter.set_target_pid(True)
+
+    def test_string_pid(self):
+        pid_filter = PIDFilter()
+        with self.assertRaises(ValueError):
+            pid_filter.set_target_pid("1234")
 if __name__ == "__main__":
     unittest.main()

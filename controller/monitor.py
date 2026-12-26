@@ -1,3 +1,5 @@
+import threading
+
 from bcc import BPF
 from ctypes import c_int, c_uint
 
@@ -17,13 +19,14 @@ class ProcessMonitor:
             source = file.read()
 
         self.bpf = BPF(text=source)
-
         self.event_handler = EventHandler()
         self.pid_filter = PIDFilter(target_pid)
         self.events = []
 
-        selected_pid = target_pid if target_pid is not None else 0
+        self.running = False
+        self.stop_event = threading.Event()
 
+        selected_pid = target_pid if target_pid is not None else 0
         self.bpf["target_pid"][c_int(0)] = c_uint(selected_pid)
 
         print(f"Kernel PID filter configured: {selected_pid}")
@@ -46,16 +49,28 @@ class ProcessMonitor:
 
     def start(self):
 
-        print("KernelGuard process monitoring started...")
+        if self.running:
+            return
 
+        self.stop_event.clear()
+        self.running = True
+
+        print("KernelGuard process monitoring started...")
         self.bpf["events"].open_perf_buffer(self.handle_event)
 
         try:
-            while True:
-                self.bpf.perf_buffer_poll()
+            while not self.stop_event.is_set():
+                self.bpf.perf_buffer_poll(timeout=100)
 
         except KeyboardInterrupt:
-            print("\nMonitoring stopped.")
+            print("\nMonitoring interrupted.")
+
+        finally:
+            self.running = False
+            print("Monitoring stopped.")
+
+    def stop(self):
+        self.stop_event.set()
 
 
 if __name__ == "__main__":
