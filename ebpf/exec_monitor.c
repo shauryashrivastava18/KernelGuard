@@ -28,30 +28,45 @@ TRACEPOINT_PROBE(syscalls, sys_enter_execve)
     event.pid = pid_uid >> 32;
     event.uid = uid_gid & 0xFFFFFFFF;
 
+    // Reject events with an invalid process ID.
+    if (event.pid == 0) {
+        return 0;
+    }
+
     event.timestamp_ns = bpf_ktime_get_ns();
+
+    // Reject events with an invalid timestamp.
+    if (event.timestamp_ns == 0) {
+        return 0;
+    }
 
     bpf_get_current_comm(&event.comm, sizeof(event.comm));
 
-    // Read and validate the executable filename.
+    // Read the executable filename.
     int result = bpf_probe_read_user_str(
         &event.filename,
         sizeof(event.filename),
         args->filename
     );
 
-    // Skip the event if reading the filename failed.
-    if (result <= 0) {
+    // Reject failed or empty filename reads.
+    if (result <= 1) {
         return 0;
     }
 
-    // Store the number of filename bytes captured, excluding null.
+    // Store captured filename length, excluding null.
     event.filename_length = result - 1;
+
+    // Validate the captured filename length.
+    if (event.filename_length > FILENAME_LEN - 1) {
+        return 0;
+    }
 
     // Flag filenames that fill the available buffer.
     event.filename_may_be_truncated =
         (result >= sizeof(event.filename));
 
-    // Submit the event to user space.
+    // Submit the validated event to user space.
     events.perf_submit(args, &event, sizeof(event));
 
     return 0;
