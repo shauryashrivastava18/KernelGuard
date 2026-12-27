@@ -1,3 +1,4 @@
+import os
 import threading
 
 from bcc import BPF
@@ -18,7 +19,16 @@ class ProcessMonitor:
         with open(source_path, "r", encoding="utf-8") as file:
             source = file.read()
 
-        self.bpf = BPF(text=source)
+        namespace = os.stat("/proc/self/ns/pid")
+
+        self.bpf = BPF(
+            text=source,
+            cflags=[
+                f"-DPIDNS_DEV={namespace.st_dev}",
+                f"-DPIDNS_INO={namespace.st_ino}"
+            ]
+        )
+
         self.event_handler = EventHandler()
         self.pid_filter = PIDFilter(target_pid)
         self.events = []

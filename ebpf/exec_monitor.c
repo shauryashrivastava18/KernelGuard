@@ -8,26 +8,29 @@ struct event_t {
     char filename[256];
 };
 
-/* Stores the PID selected by Python */
 BPF_ARRAY(target_pid, u32, 1);
 
-/* Sends events to Python */
 BPF_PERF_OUTPUT(events);
 
 TRACEPOINT_PROBE(syscalls, sys_enter_execve)
 {
-    u64 id = bpf_get_current_pid_tgid();
+    struct bpf_pidns_info ns = {};
 
-    u32 pid = id >> 32;
+    if (bpf_get_ns_current_pid_tgid(
+            PIDNS_DEV,
+            PIDNS_INO,
+            &ns,
+            sizeof(ns)))
+        return 0;
 
-    /* Read selected PID from BPF map */
+    u32 pid = ns.tgid;
+
     u32 key = 0;
     u32 *selected_pid = target_pid.lookup(&key);
 
     if (!selected_pid)
         return 0;
 
-    /* PID 0 means monitor all processes */
     if (*selected_pid != 0 && *selected_pid != pid)
         return 0;
 
